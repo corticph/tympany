@@ -277,6 +277,12 @@ def bewer_view(envelope: dict) -> dict:
     summary = {
         "wer": metrics.get("wer") or "—",
         "cer": metrics.get("cer") or "—",
+        # Native Bewer 0.2+ metrics; pre-0.2 stored reports lack these keys.
+        "per": metrics.get("per") or "—",
+        "mer": metrics.get("mer") or "—",
+        "wip": metrics.get("wip") or "—",
+        "wil": metrics.get("wil") or "—",
+        "ir": metrics.get("ir") or "—",
         "mtr": mtr,
         "num_examples": _comma(len(raw_examples)),
         "ref_words": _comma(ref_words),

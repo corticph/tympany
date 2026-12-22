@@ -64,6 +64,9 @@ def test_run_bewer_live():
     )
     assert _PCT.fullmatch(env["metrics"]["wer"])
     assert env["examples"][0]["ops"]  # alignment ops present
+    # Native Bewer 0.2+ metrics are computed and surfaced in the envelope.
+    for key in ("per", "mer", "wip", "wil", "ir"):
+        assert _PCT.fullmatch(env["metrics"][key])
 
 
 def test_run_bewer_live_honors_normalization_flag():

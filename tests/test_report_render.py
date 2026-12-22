@@ -120,3 +120,21 @@ def test_adjacent_terms_get_separate_boxes():
     ops = [_op("MATCH", "nausea", "nausea"), _op("MATCH", "dizziness", "dizziness")]
     view = report_render.bewer_view(_envelope(ops, key_terms=["nausea", "dizziness"]))
     assert str(view["examples"][0]["lines"][0]["ref"]).count("keyword-box") == 2
+
+
+def test_native_metrics_dash_for_pre_0_2_reports():
+    """Stored reports from before the Bewer 0.2 migration lack the native
+    metric keys; the summary renders them as "—" rather than erroring."""
+    view = report_render.bewer_view(_envelope([_op("MATCH", "a", "a")]))
+    for key in ("per", "mer", "wip", "wil", "ir"):
+        assert view["summary"][key] == "—"
+
+
+def test_native_metrics_pass_through():
+    env = _envelope([_op("MATCH", "a", "a")])
+    env["metrics"].update(
+        per="8.00%", mer="6.00%", wip="95.00%", wil="5.00%", ir="1.00%"
+    )
+    view = report_render.bewer_view(env)
+    for key in ("per", "mer", "wip", "wil", "ir"):
+        assert view["summary"][key] == env["metrics"][key]

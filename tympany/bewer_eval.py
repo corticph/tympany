@@ -5,7 +5,9 @@ bewer in-process and serialise a small, stable JSON *envelope* that the rest of
 Tympany consumes (see ``tympany.parser.from_bewer``):
 
     {
-      "metrics":  {"wer": "12.50%", "cer": "3.64%", "mtr": "50.00%"|None},
+      "metrics":  {"wer": "12.50%", "cer": "3.64%", "mtr": "50.00%"|None,
+                   "per": "9.09%"|None, "mer": ..., "wip": ..., "wil": ...,
+                   "ir": ...},
       "settings": {"normalization": true, "medical_terms": true, "key_terms": [...]},
       "examples": [
         {"example": 1, "ref": "...", "hyp": "...", "ops": [<bewer Op.to_dict()>, ...],
@@ -94,16 +96,37 @@ def run_bewer(
     for em in align:
         per_example_ops.append([op.to_dict() for op in em.alignment])
 
+    # Native Bewer 0.2+ metrics surfaced alongside WER/CER; each degrades
+    # gracefully (displayed as "—") rather than failing the run.
+    native: dict[str, Optional[float]] = {}
+    for registry_name, key in (
+        ("punctuation_error_rate", "per"),
+        ("mer", "mer"),
+        ("wip", "wip"),
+        ("wil", "wil"),
+        ("insertion_rate", "ir"),
+    ):
+        try:
+            native[key] = ds.metrics.get(registry_name)(**metric_kwargs).value
+        except Exception:
+            native[key] = None
+
+    # Locate key-term spans in the same token space the alignment ops were
+    # produced in, when a term list was supplied.
+    matcher = None
+    if medical_terms:
+        try:
+            matcher = vocab.build_matcher(ds)
+        except Exception:
+            matcher = None
+
     examples = []
     for i, (ref, gen) in enumerate(rows):
         ops = per_example_ops[i] if i < len(per_example_ops) else []
         entry = {"example": i + 1, "ref": ref, "hyp": gen, "ops": ops}
-        if medical_terms:
+        if matcher is not None:
             try:
                 ex = ds.examples[i]
-                matcher = vocab.build_matcher(ds)
-                # Locate key-term spans in the same token space the alignment
-                # ops were produced in (default tokenizer, same normalizer).
                 with set_pipeline(**metric_kwargs) if metric_kwargs else nullcontext():
                     entry["ref_key_terms"] = [
                         [m.start, m.stop] for m in matcher.find_matches(ex.ref)
@@ -116,7 +139,16 @@ def run_bewer(
         examples.append(entry)
 
     return {
-        "metrics": {"wer": _pct(wer), "cer": _pct(cer), "mtr": _pct(mtr)},
+        "metrics": {
+            "wer": _pct(wer),
+            "cer": _pct(cer),
+            "mtr": _pct(mtr),
+            "per": _pct(native["per"]),
+            "mer": _pct(native["mer"]),
+            "wip": _pct(native["wip"]),
+            "wil": _pct(native["wil"]),
+            "ir": _pct(native["ir"]),
+        },
         "settings": {
             "normalization": bool(normalization),
             "medical_terms": bool(medical_terms),
