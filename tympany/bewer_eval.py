@@ -24,6 +24,7 @@ as liable to change.
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Optional, Sequence
 
 
@@ -50,33 +51,28 @@ def run_bewer(
     """Evaluate (ref, gen) ``rows`` with bewer and return the JSON envelope.
 
     ``medical_terms`` enables the key-term-found (MTR) metric. ``normalization``
-    is recorded in settings; bewer applies its default standardisation pipeline.
+    is recorded in settings; with Bewer 0.2+ the metrics compare under the
+    config's default normalizer, or with ``normalizer="none"`` (standardized,
+    unnormalized tokens) when normalization is disabled.
     """
     try:
-        from bewer import Dataset
+        from bewer import Dataset, Vocabulary, get_config, set_pipeline
     except ImportError as exc:  # pragma: no cover - dependency is declared
         raise BewerError("The 'bewer' package is not installed.") from exc
 
-    # Vocabulary was added in an unreleased bewer version. Fall back to the
-    # old add_key_term_list API when it's not available.
-    try:
-        from bewer import Vocabulary
-        _has_vocabulary = True
-    except ImportError:
-        _has_vocabulary = False
+    # Vocabularies attach to the dataset's config (Bewer 0.2+); registered
+    # configs are frozen, so extend a clone of the base config.
+    config = get_config("base").clone()
+    if medical_terms:
+        vocab = Vocabulary(name="medical")
+        vocab.add_terms(list(medical_terms))
+        config.add_vocabulary(vocab)
 
-    ds = Dataset()
+    ds = Dataset(config=config)
     for ref, gen in rows:
         ds.add(ref=ref, hyp=gen)
-    if medical_terms:
-        if _has_vocabulary:
-            vocab = Vocabulary(name="medical")
-            vocab.add_terms(list(medical_terms))
-            ds.add_vocabulary(vocab)
-        elif hasattr(ds, "add_key_term_list"):
-            ds.add_key_term_list("medical", list(medical_terms))
 
-    metric_kwargs = {"normalized": bool(normalization)}
+    metric_kwargs: dict = {} if normalization else {"normalizer": "none"}
 
     try:
         align = ds.metrics.get("error_align")(**metric_kwargs)
@@ -88,20 +84,15 @@ def run_bewer(
     mtr: Optional[float] = None
     if medical_terms:
         try:
-            mtr = ds.metrics.get("ktr")(vocab="medical", normalized=bool(normalization)).value
+            mtr = ds.metrics.get("key_term_recall")(vocab="medical", **metric_kwargs).value
         except Exception:
             mtr = None  # alpha API; degrade gracefully rather than fail the run
 
-    # Collect per-example alignment ops (bewer a17 used get_example_metric,
-    # a18+ uses iteration — support both).
+    # Collect per-example alignment ops. Bewer 0.2+ metrics are iterable; each
+    # example-level metric exposes ``alignment``.
     per_example_ops: list[list[dict]] = []
-    if hasattr(align, "get_example_metric"):
-        for i in range(len(rows)):
-            ex = ds.examples[i]
-            per_example_ops.append([op.to_dict() for op in align.get_example_metric(ex).alignment])
-    else:
-        for em in align:
-            per_example_ops.append([op.to_dict() for op in em.alignment])
+    for em in align:
+        per_example_ops.append([op.to_dict() for op in em.alignment])
 
     examples = []
     for i, (ref, gen) in enumerate(rows):
@@ -110,18 +101,16 @@ def run_bewer(
         if medical_terms:
             try:
                 ex = ds.examples[i]
-                entry["ref_key_terms"] = [
-                    [s.start, s.stop]
-                    for s in ex.ref.get_key_term_matches(
-                        "medical", normalized=bool(normalization)
-                    )
-                ]
-                entry["hyp_key_terms"] = [
-                    [s.start, s.stop]
-                    for s in ex.hyp.get_key_term_matches(
-                        "medical", normalized=bool(normalization)
-                    )
-                ]
+                matcher = vocab.build_matcher(ds)
+                # Locate key-term spans in the same token space the alignment
+                # ops were produced in (default tokenizer, same normalizer).
+                with set_pipeline(**metric_kwargs) if metric_kwargs else nullcontext():
+                    entry["ref_key_terms"] = [
+                        [m.start, m.stop] for m in matcher.find_matches(ex.ref)
+                    ]
+                    entry["hyp_key_terms"] = [
+                        [m.start, m.stop] for m in matcher.find_matches(ex.hyp)
+                    ]
             except Exception:
                 pass
         examples.append(entry)
