@@ -1,4 +1,4 @@
-"""Tests for the Canal-style report renderer (web.report_render)."""
+"""Tests for the BeWER report renderer (web.report_render)."""
 
 from __future__ import annotations
 
@@ -19,14 +19,14 @@ def _envelope(ops, *, key_terms=None):
 
 
 def test_op_colors_and_padding():
-    """Each op type maps to its Canal colour, shorter side padded to align."""
+    """Each op type maps to its alignment colour, shorter side padded to align."""
     ops = [
         _op("MATCH", "the", "the"),
         _op("SUBSTITUTE", "quick", "quik"),
         _op("DELETE", "brown"),
         _op("INSERT", hyp="now"),
     ]
-    view = report_render.canal_view(_envelope(ops))
+    view = report_render.bewer_view(_envelope(ops))
     line = view["examples"][0]["lines"][0]
     ref, gen = str(line["ref"]), str(line["gen"])
 
@@ -42,7 +42,7 @@ def test_op_colors_and_padding():
 
 def test_corpus_counts_from_ops():
     ops = [_op("MATCH", "a", "a"), _op("DELETE", "bb"), _op("INSERT", hyp="ccc")]
-    view = report_render.canal_view(_envelope(ops))
+    view = report_render.bewer_view(_envelope(ops))
     s = view["summary"]
     assert s["ref_words"] == "2" and s["ref_chars"] == "3"   # a + bb
     assert s["gen_words"] == "2" and s["gen_chars"] == "4"   # a + ccc
@@ -50,14 +50,14 @@ def test_corpus_counts_from_ops():
 
 def test_no_key_terms_means_no_boxing_or_legend():
     ops = [_op("MATCH", "chest", "chest"), _op("MATCH", "pain", "pain")]
-    view = report_render.canal_view(_envelope(ops))
+    view = report_render.bewer_view(_envelope(ops))
     assert view["medical_terms"] is False
     assert "keyword-box" not in str(view["examples"][0]["lines"][0]["ref"])
 
 
 def test_single_word_term_boxed_on_both_rows():
     ops = [_op("MATCH", "the", "the"), _op("MATCH", "fever", "fever")]
-    view = report_render.canal_view(_envelope(ops, key_terms=["fever"]))
+    view = report_render.bewer_view(_envelope(ops, key_terms=["fever"]))
     assert view["medical_terms"] is True
     line = view["examples"][0]["lines"][0]
     assert str(line["ref"]).count("keyword-box") == 1
@@ -71,7 +71,7 @@ def test_multiword_term_wrapped_in_single_box():
         _op("MATCH", "of", "of"),
         _op("MATCH", "breath", "breath"),
     ]
-    view = report_render.canal_view(_envelope(ops, key_terms=["shortness of breath"]))
+    view = report_render.bewer_view(_envelope(ops, key_terms=["shortness of breath"]))
     ref = str(view["examples"][0]["lines"][0]["ref"])
     # One box spanning the three term words, with their words inside it.
     assert ref.count("keyword-box") == 1
@@ -81,7 +81,7 @@ def test_multiword_term_wrapped_in_single_box():
 def test_term_only_boxed_where_it_actually_appears():
     """A substituted term is boxed on the side that holds the real term word."""
     ops = [_op("SUBSTITUTE", "dizziness", "dizzyness")]
-    view = report_render.canal_view(_envelope(ops, key_terms=["dizziness"]))
+    view = report_render.bewer_view(_envelope(ops, key_terms=["dizziness"]))
     line = view["examples"][0]["lines"][0]
     assert "keyword-box" in str(line["ref"])      # ref has the term
     assert "keyword-box" not in str(line["gen"])  # generated misspelling does not match
@@ -100,7 +100,7 @@ def test_bewer_slices_drive_highlighting():
     # the raw term, but the slice does.
     env["examples"][0]["ref_key_terms"] = [[0, 3]]
     env["examples"][0]["hyp_key_terms"] = []
-    view = report_render.canal_view(env)
+    view = report_render.bewer_view(env)
     line = view["examples"][0]["lines"][0]
     assert str(line["ref"]).count("keyword-box") == 1   # one box over three words
     assert str(line["gen"]).count("keyword-box") == 0   # no slices for gen
@@ -112,11 +112,11 @@ def test_slices_take_precedence_over_fallback():
     env = _envelope(ops, key_terms=["fever"])
     env["examples"][0]["ref_key_terms"] = []   # present but empty
     env["examples"][0]["hyp_key_terms"] = []
-    view = report_render.canal_view(env)
+    view = report_render.bewer_view(env)
     assert "keyword-box" not in str(view["examples"][0]["lines"][0]["ref"])
 
 
 def test_adjacent_terms_get_separate_boxes():
     ops = [_op("MATCH", "nausea", "nausea"), _op("MATCH", "dizziness", "dizziness")]
-    view = report_render.canal_view(_envelope(ops, key_terms=["nausea", "dizziness"]))
+    view = report_render.bewer_view(_envelope(ops, key_terms=["nausea", "dizziness"]))
     assert str(view["examples"][0]["lines"][0]["ref"]).count("keyword-box") == 2

@@ -9,7 +9,7 @@ Tympany works with [BeWER](https://github.com/corticph/bewer) evaluation and ana
 
 > **Deployment model:** Tympany is a **single-tenant** application — you run your own instance and it holds only your data. The email entered at login is a lightweight per-instance label to scope history; **it is not authentication**. Run it locally, or host it for your own team behind your own access control (VPN/SSO proxy). Do not expose a single shared instance to multiple untrusted parties. See [Deployment & hardening](#deployment--hardening) and [Data handling & privacy](#data-handling--privacy).
 
-> **Evaluation engine:** Tympany uses the [bewer](https://github.com/corticph/bewer) library (which also powers [Corti Canal](https://github.com/corticph/corti-canal)) directly, in-process — no external CLI. bewer is alpha; its version is pinned in `pyproject.toml`.
+> **Evaluation engine:** Tympany uses the [bewer](https://github.com/corticph/bewer) library directly, in-process — no external CLI. bewer is alpha; its version is pinned in `pyproject.toml`.
 
 ---
 
