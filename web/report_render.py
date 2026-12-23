@@ -1,13 +1,12 @@
-"""Render a BeWER envelope into Canal-style report data.
+"""Render a BeWER envelope into report data.
 
 Tympany evaluates with bewer in-process (see ``tympany.bewer_eval``) and stores a
 small JSON *envelope*. The report we show used to be a plain op-by-op list; this
-module turns the same envelope into the data the Canal HTML report renders:
+module turns the same envelope into the data the BeWER HTML report renders:
 
   * a Summary block (dataset metrics + corpus counts), and
   * per-example word-aligned Ref./Gen. lines, colour-coded by op type, wrapped to
-    a fixed width, with medical key terms boxed inline — exactly how Corti Canal
-    lays out alignments.
+    a fixed width, with medical key terms boxed inline.
 
 No bewer re-evaluation happens here; we only reshape the stored ops (and, for
 highlighting, match the stored ``key_terms`` against the aligned words). The HTML
@@ -21,15 +20,15 @@ from html import escape
 
 from markupsafe import Markup
 
-# Canal's alignment palette (see the colour-coded report it generates).
+# Alignment-op palette for the colour-coded report lines.
 COLOR_CORRECT = "#212529"   # MATCH — generated word matches the reference
 COLOR_MISSPELL = "#c46f01"  # SUBSTITUTE — word present but wrong
 COLOR_EXTRA = "#17a2b8"     # INSERT — extra word in the generated text
 COLOR_MISSING = "#dc3545"   # DELETE — word missing from the generated text
 COLOR_PADDING = "#ededed"   # alignment padding (no underlying word)
 
-# Characters per alignment line before wrapping to a new numbered line. Chosen to
-# match Canal's ~1000px monospace column.
+# Characters per alignment line before wrapping to a new numbered line. Chosen
+# to fit the ~1000px monospace column.
 WRAP_WIDTH = 100
 
 _KEYWORD_OPEN = '<span class="keyword-box">'
@@ -244,8 +243,8 @@ def _comma(n: int) -> str:
     return f"{n:,}"
 
 
-def canal_view(envelope: dict) -> dict:
-    """Reshape a bewer envelope into the Canal report template context.
+def bewer_view(envelope: dict) -> dict:
+    """Reshape a bewer envelope into the BeWER report template context.
 
     Returns ``summary`` (dataset metrics + corpus counts), ``examples`` (each with
     pre-rendered alignment ``lines``), plus flags driving the legend/metadata.
@@ -278,6 +277,12 @@ def canal_view(envelope: dict) -> dict:
     summary = {
         "wer": metrics.get("wer") or "—",
         "cer": metrics.get("cer") or "—",
+        # Native Bewer 0.2+ metrics; pre-0.2 stored reports lack these keys.
+        "per": metrics.get("per") or "—",
+        "mer": metrics.get("mer") or "—",
+        "wip": metrics.get("wip") or "—",
+        "wil": metrics.get("wil") or "—",
+        "ir": metrics.get("ir") or "—",
         "mtr": mtr,
         "num_examples": _comma(len(raw_examples)),
         "ref_words": _comma(ref_words),

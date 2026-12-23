@@ -63,11 +63,13 @@ Classification rules:
 acronym, roman numeral, or verbalized command that could be fixed by adding a \
 replacement rule (e.g. "bp" vs "blood pressure", "tia" vs "transient ischemic attack", \
 "nkda" vs "no known drug allergies").
-- "context_dependent": difference is a close spelling variant, \
-compound boundary, or Latin/Greek alternate spelling where clinical meaning is \
+- "context_dependent": difference is a compound boundary or a valid \
+alternate spelling of the SAME word — e.g. a Latin/Greek variant (anaemia vs \
+anemia, hospitalisation vs hospitalization) — where clinical meaning is \
 probably preserved but human review is warranted.
-- "misrecognition": the speech recognition produced something \
-clinically different or meaningless — a real error that changes meaning.
+- "misrecognition": the speech recognition produced something clinically \
+different, meaningless, or misspelled — a real error. A close-but-wrong \
+spelling (mirtal for mitral) is a misspelling, not a valid variant.
 
 Pay special attention to medical entities — medications, dosages, devices, \
 conditions, procedures, anatomy, and lab values. When either side of the pair \

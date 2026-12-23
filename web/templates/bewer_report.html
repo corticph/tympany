@@ -212,6 +212,11 @@
                 <tr><th colspan="2">Dataset Metrics</th></tr>
                 <tr class="value-row"><td>Word Error Rate</td><td>{{ summary.wer }}</td></tr>
                 <tr class="value-row"><td>Character Error Rate</td><td>{{ summary.cer }}</td></tr>
+                <tr class="value-row"><td>Punctuation Error Rate</td><td>{{ summary.per }}</td></tr>
+                <tr class="value-row"><td>Match Error Rate</td><td>{{ summary.mer }}</td></tr>
+                <tr class="value-row"><td>Word Information Preserved</td><td>{{ summary.wip }}</td></tr>
+                <tr class="value-row"><td>Word Information Lost</td><td>{{ summary.wil }}</td></tr>
+                <tr class="value-row"><td>Insertion Rate</td><td>{{ summary.ir }}</td></tr>
                 {% if show_mtr %}<tr class="value-row"><td>Medical Term Recall</td><td>{{ summary.mtr }}</td></tr>{% endif %}
             </table>
         </div>

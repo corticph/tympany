@@ -360,4 +360,6 @@ LATIN_GREEK_PAIRS: tuple[tuple[str, str], ...] = (
     ("th", "t"),       # thrombus phonetic
     ("x", "ks"),       # prefix variants
     ("y", "i"),        # gynaecology → gynecology
+    ("ise", "ize"),           # realise → realize (Oxford vs American)
+    ("isation", "ization"),   # hospitalisation → hospitalization (same, noun endings)
 )

@@ -125,7 +125,7 @@ def _report_html_string(report_json: str, title: str, downloads: Optional[dict] 
         envelope = json.loads(report_json)
     except ValueError:
         envelope = {"metrics": {}, "examples": []}
-    view = report_render.canal_view(envelope)
+    view = report_render.bewer_view(envelope)
     return templates.env.get_template("bewer_report.html").render(
         report_title=title, downloads=downloads or {}, **view
     )

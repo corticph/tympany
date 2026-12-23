@@ -30,9 +30,6 @@ class Token:
 class DiffGroup:
     ref: tuple[str, ...]
     pred: tuple[str, ...]
-    # True when every op in this group is a compound-boundary diff — the
-    # ref and pred text is identical and only the compound markers differ.
-    compound_only: bool = False
 
     @property
     def op(self) -> str:
@@ -143,20 +140,7 @@ def from_bewer(envelope: dict, file_stem: str = "report") -> list[Sample]:
 
         def _flush() -> None:
             if cur_ref or cur_pred:
-                paired = [
-                    (r, p) for r, p in zip(cur_ref_ops, cur_pred_ops)
-                    if r.get("text") is not None and p.get("text") is not None
-                ]
-                compound_only = (
-                    bool(paired)
-                    and all(r["text"] == p["text"] for r, p in paired)
-                    and any(
-                        r.get("left_compound") or r.get("right_compound")
-                        or p.get("left_compound") or p.get("right_compound")
-                        for r, p in paired
-                    )
-                )
-                diffs.append(DiffGroup(tuple(cur_ref), tuple(cur_pred), compound_only=compound_only))
+                diffs.append(DiffGroup(tuple(cur_ref), tuple(cur_pred)))
                 cur_ref.clear()
                 cur_pred.clear()
                 cur_ref_ops.clear()
