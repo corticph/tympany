@@ -19,11 +19,15 @@ replacement_candidate:
     abbreviation_expansion, roman_numeral, ordinal_format, formatting_marker
 
 context_dependent:
-    latin_greek_spelling, spelling_close, compound_split, compound_merge,
-    compound_boundary
+    latin_greek_spelling, spelling_close, compound_split, compound_merge
 
 misrecognition:
     misrecognition, medication_or_device, pure_insertion, pure_deletion
+
+Note: the legacy "compound_boundary" category (identical-text compound-marker
+substitutions, pre-Bewer-0.2) is kept in the mapping above so stored reports
+still classify; Bewer 0.2 handles hyphenated/compound words natively and the
+producing rule was removed.
 """
 
 from __future__ import annotations
@@ -219,35 +223,23 @@ Rule = Callable[[tuple[str, ...], tuple[str, ...]], Optional[tuple[str, str]]]
 def rule_compound_boundary(ref, pred):
     """Detect compound split/merge by concatenated string similarity.
 
-    Fires when the ref and pred tokens, concatenated and lowercased, are
-    close enough (≥0.85 ratio) that the difference is a compound boundary
-    rather than a genuine misrecognition.
+    Fires only when the two sides have different token counts — a real
+    boundary change (one side split the compound, the other merged it) —
+    and the concatenated, lowercased text is close enough (≥0.85 ratio)
+    that the difference is a boundary change rather than a misrecognition.
+    Equal-count groups (including 1:1 pairs) are spelling differences, not
+    boundary changes; they fall through to per-position classification
+    (spelling_close etc.). Identical-text compound-marker substitutions are
+    handled natively by Bewer 0.2's alignment (hyphenated/compound words)
+    and no longer need a Tympany-side rule.
     """
-    if not ref or not pred or (len(ref) == 1 and len(pred) == 1):
+    if not ref or not pred or len(ref) == len(pred):
         return None
     joined_ref = _normalized_concat(ref)
     joined_pred = _normalized_concat(pred)
     if _ratio(joined_ref, joined_pred) >= 0.85:
         label = "compound_split" if len(ref) < len(pred) else "compound_merge"
         return label, f"{list(ref)} ↔ {list(pred)}"
-    return None
-
-
-def rule_compound_only_boundary(ref, pred):
-    """Detect identical-text substitutions that differ only in compound markers.
-
-    These occur when ErrorAlign reports a SUBSTITUTE op where ref == hyp but
-    the hyp carries a compound-boundary marker (left/right partial). The text
-    is identical — the only difference is whether the token is part of a
-    compound word (e.g., "Früh-" in ref vs "Früh" as left part of "Frühbindestrich"
-    in pred). Without this rule they fall through to spelling_close (distance 0,
-    similarity 1.00) and get misclassified as context_dependent by the LLM.
-    """
-    if not ref or not pred:
-        return None
-    # Only fires for 1:1 substitutions where the text is identical
-    if len(ref) == len(pred) and all(r == p for r, p in zip(ref, pred)):
-        return "compound_boundary", f"{list(ref)} ↔ {list(pred)}"
     return None
 
 
@@ -357,17 +349,6 @@ def rule_abbreviation(ref, pred):
     return None
 
 
-def rule_compound_boundary(ref, pred):
-    if not ref or not pred:
-        return None
-    joined_ref = _normalized_concat(ref)
-    joined_pred = _normalized_concat(pred)
-    if _ratio(joined_ref, joined_pred) >= 0.85:
-        label = "compound_split" if len(ref) < len(pred) else "compound_merge"
-        return label, f"{list(ref)} ↔ {list(pred)}"
-    return None
-
-
 def _latin_greek_distance(a: str, b: str) -> bool:
     if a == b or abs(len(a) - len(b)) > 3:
         return False
@@ -425,7 +406,6 @@ RULES: tuple[Rule, ...] = (
     rule_year_format,
     rule_number_format,
     rule_abbreviation,
-    rule_compound_only_boundary,
     rule_compound_boundary,
     rule_medication_or_device,
     rule_latin_greek_spelling,
@@ -495,17 +475,6 @@ def classify(
             enriched = (detail + _edit_stats(ref, pred)).strip()
             return Edit(ref=ref, pred=pred, category=category, detail=enriched)
     return Edit(ref=ref, pred=pred, category="misrecognition", detail=_edit_stats(ref, pred).strip())
-
-
-def _split_group(group: DiffGroup) -> list[tuple[tuple[str, ...], tuple[str, ...]]]:
-    """Split equal-length substitutions into per-position pairs."""
-    if (
-        len(group.ref) == len(group.pred)
-        and len(group.ref) > 1
-        and group.ref and group.pred
-    ):
-        return [((r,), (p,)) for r, p in zip(group.ref, group.pred)]
-    return [(group.ref, group.pred)]
 
 
 def categorize_group(

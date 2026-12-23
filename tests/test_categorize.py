@@ -8,7 +8,8 @@ spoken side is tokenised.
 
 import pytest
 
-from tympany.categorize import classify, _canon, _digit_matches_words
+from tympany.categorize import classify, categorize_group, _canon, _digit_matches_words
+from tympany.parser import DiffGroup
 
 
 def cat(ref, pred):
@@ -93,3 +94,30 @@ def test_ner_disabled_by_default(monkeypatch):
     ner._reset_for_tests()
     assert ner.ner_enabled() is False
     assert ner.detect_entities("the patient takes lisinopril") == frozenset()
+
+
+# --- compound boundary (Bewer 0.2 refinement) -----------------------------
+
+def test_true_compound_split_and_merge():
+    """Token-count changes with near-identical concatenated text are compounds."""
+    assert cat(["hypertension"], ["hyper", "tension"]) == "compound_split"
+    assert cat(["blood", "pressure"], ["bloodpressure"]) == "compound_merge"
+
+
+def test_spelling_variants_are_not_compound_changes():
+    """Equal-token-count near-matches are spelling errors, not boundary changes.
+
+    Before the Bewer 0.2 migration, a shadowed duplicate of
+    rule_compound_boundary (missing the equal-count guard) labeled these
+    compound_merge. The rule now fires only when token counts differ, so
+    they classify as spelling_close (context_dependent, with the edit
+    distance/similarity noted in the detail).
+    """
+    assert cat(["hospitalization"], ["hospitalisation"]) == "spelling_close"
+
+    # Two misspelled tokens in an equal-length group: the group falls to
+    # per-position classification instead of compound_merge.
+    edits = categorize_group(
+        DiffGroup(ref=("significant", "mitral"), pred=("significent", "mirtal"))
+    )
+    assert [e.category for e in edits] == ["spelling_close", "spelling_close"]
