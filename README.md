@@ -83,8 +83,8 @@ The top nav has three sections: **Home** (landing page with these entry points p
 |---|---|---|
 | **Formatting error** | Low | Difference in written form for numbers, dates, or years |
 | **Replacement candidate** | Low | Abbreviation or shorthand fixable with a replacement rule |
-| **Context-dependent** | Medium | Spelling variant or compound boundary — meaning likely preserved, but needs review |
-| **Misrecognition** | High | Large edit distance errors that may have clinical significance or alter intended meaning |
+| **Context-dependent** | Medium | A compound split/merge, or a valid alternate spelling of the same word (Latin/Greek variants like `anaemia`↔`anemia`, `-ise`↔`-ize`) — meaning likely preserved, but needs review |
+| **Misrecognition** | High | The ASR produced something clinically different, meaningless, or misspelled — a real error. Close-but-wrong spellings (`mirtal` for `mitral`) are misrecognitions |
 
 ---
 
@@ -237,7 +237,7 @@ The results page shows **WER** and **CER** from the report alongside an **Update
 
 ### Step 1 — Evaluation & alignment
 
-Tympany evaluates the (reference, generated) pairs with the `bewer` library, which returns WER/CER (and Medical Term Recall when a terms list is supplied) plus a per-token **alignment** of operations — `MATCH`, `SUBSTITUTE`, `DELETE`, `INSERT`. That alignment is serialised to a stable JSON envelope and mapped (`parser.from_bewer`) into contiguous **diff groups** — each one discrete error — exactly the shape the classifier consumes. (Uploading an existing report imports the same JSON.)
+Tympany evaluates the (reference, generated) pairs with the `bewer` library, which returns WER/CER plus the native Bewer metric suite — punctuation error rate (PER), match error rate (MER), word information preserved/lost (WIP/WIL), and insertion rate — (and Medical Term Recall when a terms list is supplied) plus a per-token **alignment** of operations — `MATCH`, `SUBSTITUTE`, `DELETE`, `INSERT`. That alignment is serialised to a stable JSON envelope and mapped (`parser.from_bewer`) into contiguous **diff groups** — each one discrete error — exactly the shape the classifier consumes. (Uploading an existing report imports the same JSON.)
 
 ### Step 2 — Rule-based classification (always runs)
 
@@ -245,16 +245,19 @@ Each diff group passes through an ordered rule chain in `tympany/categorize.py`;
 
 | Rule | What it catches |
 |---|---|
+| `rule_pure_insertion` | Generated side inserted text with no reference counterpart |
+| `rule_pure_deletion` | Reference text missing from the generated side |
+| `rule_formatting_marker` | Verbalized formatting (`new paragraph`, `comma`) |
 | `rule_number_format` | Digit ↔ number word in any supported language, including multi-token compounds (via num2words) |
 | `rule_date_format` | Zero-padded date component ↔ spoken form (`04` ↔ `zero four`) |
 | `rule_year_format` | Four-digit year ↔ two-digit short form or spelled-out |
 | `rule_abbreviation` | Known abbreviation ↔ expansion (`bp` ↔ `blood pressure`) |
 | `rule_roman_numeral` | Roman numeral ↔ spoken equivalent (`ii` ↔ `deux`) |
 | `rule_ordinal_format` | Digit ↔ ordinal word, including compounds (`3` ↔ `troisième`, `21` ↔ `vingt et unième`) |
-| `rule_compound_boundary` | Concatenated tokens near-identical — compound split or merge |
+| `rule_compound_boundary` | Token-count change with near-identical concatenated text — a compound split or merge |
 | `rule_medication_or_device` | One side matches/closely resembles a known drug/device name |
-| `rule_latin_greek_spelling` | Latin/Greek spelling variant (`ae`↔`e`, `c`↔`k`, etc.) |
-| `rule_spelling_close` | Levenshtein distance ≤ 2 or similarity ≥ 0.8 |
+| `rule_latin_greek_spelling` | Valid alternate spelling of the same word (`ae`↔`e`, `c`↔`k`, `-ise`↔`-ize`) — context-dependent |
+| `rule_spelling_close` | Close-but-wrong misspelling (`mirtal` for `mitral`) — misrecognition (high) |
 | `rule_other` | Fallback — `misrecognition` |
 
 Each edit also gets token ratio, character distance, and similarity score appended to its detail (shown as a tooltip on the Risk badge).
