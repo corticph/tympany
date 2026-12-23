@@ -1,15 +1,15 @@
 # Corti Tympany
 
-Tympany works with [BeWER](https://github.com/corticph/bewer) evaluation and analysis framework to create, analyze, and classify speech recognition errors. 
+Tympany works with [BeWER](https://github.com/corticph/bewer) evaluation and analysis framework to create, analyze, and classify speech recognition errors.
 
-- BeWER uses [ErrorAlign](https://pypi.org/project/error-align/), a **text-to-text alignment algorithm for speech recognition error analysis** based on input reference/generated transcripts. 
-- Tympany then **analyzes BeWER reports** to classify every reference/generated text difference by type and clinical risk. 
+- BeWER uses [ErrorAlign](https://pypi.org/project/error-align/), a **text-to-text alignment algorithm for speech recognition error analysis** based on input reference/generated transcripts.
+- Tympany then **analyzes BeWER reports** to classify every reference/generated text difference by type and clinical risk.
 
 **Purpose:** Identify which STT errors are true misrecognitions versus formatting differences or fixable shorthand that should be handled with a command or replacement rule, and lets you recalculate WER with such items excluded.
 
-> **Deployment model:** Tympany is a **single-tenant** application — you run your own instance and it holds only your data. The email entered at login is a lightweight per-instance label to scope history; **it is not authentication**. Run it locally, or host it for your own team behind your own access control (VPN/SSO proxy). Do not expose a single shared instance to multiple untrusted parties. See [Deployment & hardening](#deployment--hardening) and [Data handling & privacy](#data-handling--privacy).
+**Deployment model:** Tympany is a **single-tenant** application — you run your own instance and it holds only your data. The email entered at login is a lightweight per-instance label to scope history; **it is not authentication**. Run it locally, or host it for your own team behind your own access control (VPN/SSO proxy). Do not expose a single shared instance to multiple untrusted parties. See [Deployment & hardening](#deployment--hardening) and [Data handling & privacy](#data-handling--privacy).
 
-> **Evaluation engine:** Tympany uses the [bewer](https://github.com/corticph/bewer) library directly, in-process — no external CLI. bewer is alpha; its version is pinned in `pyproject.toml`.
+**Evaluation engine:** Tympany uses the [bewer](https://github.com/corticph/bewer) library directly, in-process — no external CLI. bewer is alpha; its version is pinned in `pyproject.toml`.
 
 ---
 
@@ -42,7 +42,7 @@ only enable the optional LLM second pass.
 
 Common flags:
 
-```
+```text
 -p, --port <n>          Port to listen on (default 8000, or $PORT)
     --host <addr>       Bind address (default 127.0.0.1)
     --no-open           Don't open the browser automatically
@@ -80,7 +80,7 @@ The top nav has three sections: **Home** (landing page with these entry points p
 ## Error classifications
 
 | Classification | Risk | Description |
-|---|---|---|
+| --- | --- | --- |
 | **Formatting error** | Low | Difference in written form for numbers, dates, or years |
 | **Replacement candidate** | Low | Abbreviation or shorthand fixable with a replacement rule |
 | **Context-dependent** | Medium | A compound split/merge, or a valid alternate spelling of the same word (Latin/Greek variants like `anaemia`↔`anemia`, `-ise`↔`-ize`) — meaning likely preserved, but needs review |
@@ -93,7 +93,7 @@ The top nav has three sections: **Home** (landing page with these entry points p
 The rule-based classifier has word lists and abbreviation tables for:
 
 | Language | Code | Coverage |
-|---|---|---|
+| --- | --- | --- |
 | English | `en` | Full — cardinals, ordinals, medical abbreviations, medications |
 | French | `fr` | Cardinals, ordinals, unit abbreviations, formatting markers |
 | German | `de` | Cardinals, ordinals, unit abbreviations, formatting markers |
@@ -171,7 +171,7 @@ STT transcripts can contain **PHI/PII**. Tympany stores them **unencrypted on di
 For local development, put these in `.env` (a template is in `.env.example`). For deployment, set them in the environment.
 
 | Variable | Required | Description |
-|---|---|---|
+| --- | --- | --- |
 | `SECRET_KEY` | **Deployment** | Random string signing session cookies (≥32 chars). Ephemeral random fallback in dev only. |
 | `TYMPANY_HTTPS` | Deployment | `1`/`true` to mark the session cookie Secure (set when behind TLS). |
 | `TYMPANY_DATA_DIR` | Optional | Where history, reports, and term lists are stored (default: a per-user OS data dir, e.g. `~/Library/Application Support/tympany`). Point at a persistent path for deployments. |
@@ -244,7 +244,7 @@ Tympany evaluates the (reference, generated) pairs with the `bewer` library, whi
 Each diff group passes through an ordered rule chain in `tympany/categorize.py`; first match wins:
 
 | Rule | What it catches |
-|---|---|
+| --- | --- |
 | `rule_pure_insertion` | Generated side inserted text with no reference counterpart |
 | `rule_pure_deletion` | Reference text missing from the generated side |
 | `rule_formatting_marker` | Verbalized formatting (`new paragraph`, `comma`) |
@@ -277,6 +277,7 @@ As an experiment, you can mount a local NER model that runs once per example and
 ## LLM second pass
 
 Available when `CORTI_*` credentials are set; uses the [Corti Agentic Framework](https://docs.corti.ai):
+
 1. Authenticates via OAuth2 client credentials (short-lived bearer token, cached/refreshed).
 2. On first use, auto-creates the agents it needs and caches their ids under the data dir (`corti_agent.json`) — a **classifier** for the LLM second pass and a **term extractor** for pulling medical terms from a report. See [`tympany/corti.py`](tympany/corti.py).
 3. Sends eligible pairs to `POST /agents/{id}/v1/message:send`, each with fresh context, fanned across a small thread pool.
@@ -285,7 +286,7 @@ Available when `CORTI_*` credentials are set; uses the [Corti Agentic Framework]
 
 ## Project structure
 
-```
+```text
 tympany/
   parser.py       — diff model (Token/DiffGroup/Sample) + bewer JSON → DiffGroups (from_bewer)
   categorize.py   — Rule chain → category, classification, risk, edit stats
@@ -308,7 +309,7 @@ pyproject.toml    — Python project metadata in Poetry format; poetry.lock pins
 
 Everything is filed under `TYMPANY_DATA_DIR` (default: a per-user OS data dir), keyed per user:
 
-```
+```text
 history/<user>/<id>.json          analysis record (edits, samples, metrics, source)
 history/<user>/<id>.bewer.json    authored report: the input BeWER report (envelope)
 history/<user>/<id>.input.csv     authored report: the (ref, gen) source CSV
