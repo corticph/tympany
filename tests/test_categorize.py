@@ -105,15 +105,15 @@ def test_true_compound_split_and_merge():
 
 
 def test_spelling_variants_are_not_compound_changes():
-    """Equal-token-count near-matches are spelling errors, not boundary changes.
+    """Equal-token-count near-matches are spelling differences, not boundary changes.
 
     Before the Bewer 0.2 migration, a shadowed duplicate of
     rule_compound_boundary (missing the equal-count guard) labeled these
     compound_merge. The rule now fires only when token counts differ, so
-    they classify as spelling_close (context_dependent, with the edit
-    distance/similarity noted in the detail).
+    near-matches fall through to per-position classification.
     """
-    assert cat(["hospitalization"], ["hospitalisation"]) == "spelling_close"
+    # Valid alternate spelling → Latin/Greek variant rule (context_dependent).
+    assert cat(["hospitalization"], ["hospitalisation"]) == "latin_greek_spelling"
 
     # Two misspelled tokens in an equal-length group: the group falls to
     # per-position classification instead of compound_merge.
@@ -121,3 +121,21 @@ def test_spelling_variants_are_not_compound_changes():
         DiffGroup(ref=("significant", "mitral"), pred=("significent", "mirtal"))
     )
     assert [e.category for e in edits] == ["spelling_close", "spelling_close"]
+
+
+def test_spelling_errors_are_misrecognitions():
+    """Close-but-wrong spellings are misrecognitions (high risk); only valid
+    alternate spellings are context_dependent (medium)."""
+    e = classify(("mitral",), ("mirtal",))
+    assert e.category == "spelling_close"
+    assert e.classification == "misrecognition"
+    assert e.risk_level == "high"
+
+    # Valid alternate spellings stay context_dependent.
+    e = classify(("anaemia",), ("anemia",))
+    assert e.category == "latin_greek_spelling"
+    assert e.classification == "context_dependent"
+    assert e.risk_level == "medium"
+
+    e = classify(("hospitalisation",), ("hospitalization",))
+    assert e.category == "latin_greek_spelling"

@@ -19,10 +19,16 @@ replacement_candidate:
     abbreviation_expansion, roman_numeral, ordinal_format, formatting_marker
 
 context_dependent:
-    latin_greek_spelling, spelling_close, compound_split, compound_merge
+    latin_greek_spelling, compound_split, compound_merge
 
 misrecognition:
-    misrecognition, medication_or_device, pure_insertion, pure_deletion
+    misrecognition, spelling_close, medication_or_device, pure_insertion,
+    pure_deletion
+
+Note: spelling_close (close-but-wrong spellings like "mirtal" for "mitral")
+classifies as misrecognition — the ASR misspelled the word. Only valid
+alternate spellings (Latin/Greek variants, -ise/-ize) are context_dependent,
+caught by the latin_greek_spelling rule first.
 
 Note: the legacy "compound_boundary" category (identical-text compound-marker
 substitutions, pre-Bewer-0.2) is kept in the mapping above so stored reports
@@ -66,11 +72,11 @@ _CATEGORY_TO_CLS: dict[str, str] = {
     "ordinal_format":         "replacement_candidate",
     "formatting_marker":      "replacement_candidate",
     "latin_greek_spelling":   "context_dependent",
-    "spelling_close":         "context_dependent",
     "compound_split":         "context_dependent",
     "compound_merge":         "context_dependent",
     "compound_boundary":      "context_dependent",
     "misrecognition":         "misrecognition",
+    "spelling_close":         "misrecognition",
     "medication_or_device":   "misrecognition",
     "pure_insertion":         "misrecognition",
     "pure_deletion":          "misrecognition",
@@ -384,6 +390,13 @@ def rule_medication_or_device(ref, pred):
 
 
 def rule_spelling_close(ref, pred):
+    """Detect close-but-wrong single-token spellings ("mirtal" for "mitral").
+
+    These are misrecognitions (high risk): the ASR produced a misspelling,
+    not a valid variant. Legitimate alternate spellings — Latin/Greek
+    variants and -ise/-ize — are caught first by rule_latin_greek_spelling
+    and stay context_dependent.
+    """
     if len(ref) == 1 and len(pred) == 1:
         d = Levenshtein.distance(ref[0], pred[0])
         ratio = _ratio(ref[0], pred[0])
