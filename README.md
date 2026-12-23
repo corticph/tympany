@@ -23,7 +23,7 @@ Poetry. Use [`uvx`](https://docs.astral.sh/uv/) (the Python equivalent of
 uvx --from git+https://github.com/corticph/tympany tympany
 
 # pin a specific tag for a reproducible version
-uvx --from git+https://github.com/corticph/tympany@v0.3.0 tympany
+uvx --from git+https://github.com/corticph/tympany@v0.1.0 tympany
 ```
 
 The unpinned form tracks the latest default-branch state; the `@v...` form pins

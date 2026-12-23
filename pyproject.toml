@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "tympany"
-version = "0.3.0"
+version = "0.2.0"
 description = "Create and analyze Corti BeWER STT benchmark reports — classify reference/generated differences by type and clinical risk."
 authors = ["Corti <help@corti.ai>"]
 readme = "README.md"
